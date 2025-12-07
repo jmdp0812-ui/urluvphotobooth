@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Photobooth Web</title>
+  <style>
+    body { font-family: Arial; text-align: center; }
+    video, canvas { width: 320px; border-radius: 10px; }
+    #photo { margin-top: 20px; }
+    button { padding: 10px 20px; margin-top: 10px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h2>📸 Photobooth</h2>
+
+  <!-- Camera -->
+  <video id="camera" autoplay playsinline></video>
+
+  <!-- Nút chụp -->
+  <br>
+  <button id="captureBtn">Chụp ảnh</button>
+
+  <!-- Kết quả -->
+  <canvas id="canvas" width="320" height="240" style="display:none;"></canvas>
+  <img id="photo" />
+
+  <script>
+    const video = document.getElementById("camera");
+    const canvas = document.getElementById("canvas");
+    const photo = document.getElementById("photo");
+    const btn = document.getElementById("captureBtn");
+
+    // Bật camera
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then(stream => {
+        video.srcObject = stream;
+      });
+
+    // Chụp ảnh
+    btn.onclick = () => {
+      const ctx = canvas.getContext("2d");
+
+      // Vẽ khung hình từ video lên canvas
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      // Xuất thành ảnh
+      photo.src = canvas.toDataURL("image/png");
+    };
+  </script>
+</body>
+</html>

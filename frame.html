@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Photobooth - LAST EDITED</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    
+    <style>
+        /* CSS tương tự phiên bản trước, nhưng tập trung vào thẩm mỹ hiện đại */
+        body {
+            font-family: 'Poppins', sans-serif; /* Font hiện đại hơn */
+            background: #f0f4f8;
+            padding: 20px;
+            text-align: center;
+        }
+
+        #home-link {
+            position: fixed; /* Cố định vị trí */
+            top: 20px;
+            left: 20px;
+            z-index: 1000; /* Đảm bảo nó luôn ở trên cùng */
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        #home-link a {
+            display: block;
+            line-height: 0;
+        }        
+
+        h2 {
+            color: #d9534f; /* Màu đỏ Giáng sinh */
+            margin-bottom: 30px;
+        }
+
+        #main-layout {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            max-width: 1600px;
+            margin: 0 auto;
+            text-align: left;
+        }
+
+        #preview-section {
+            flex-shrink: 0;
+            width: 600px;
+            position: relative;
+        }
+        
+        /* Canvas của Fabric.js cần được đặt trong container */
+        .canvas-container { 
+            box-shadow: 0 0 30px rgba(0,0,0,0.15);
+            display: block;
+            margin: 0 auto 10px;
+            background-color: white; 
+        }
+
+        #controls-section {
+            flex-grow: 1;
+            max-width: 900px;
+        }
+        
+        /* ... Các style cho controls group, options grid giữ nguyên ... */
+        .control-group {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.08);
+            margin-bottom: 25px;
+        }
+
+        .control-group h3 {
+            color: #2c3e50;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+        
+        .options-grid {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: flex-start;
+        }
+        
+        .option-card {
+            cursor: pointer;
+            padding: 10px;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            text-align: center;
+            transition: 0.2s;
+            width: 100px;
+            height: 100px;
+        }
+        
+        .option-card.selected {
+            border-color: #d9534f;
+            background: #fdeaea;
+        }
+
+        /* --- Style cho Photo Selection --- */
+        #photo-selection-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .photo-thumbnail-container {
+            position: relative;
+            cursor: pointer;
+            border: 3px solid transparent;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .photo-thumbnail-container.selected-photo {
+            border-color: #5cb85c; /* Màu xanh lá cây đẹp */
+        }
+
+        .photo-thumbnail-container img {
+            width: 100%;
+            height: auto;
+            display: block;
+            opacity: 0.8;
+            transition: opacity 0.2s;
+        }
+
+        .photo-thumbnail-container.selected-photo img {
+            opacity: 1;
+        }
+
+        .photo-thumbnail-container:not(.selected-photo)::after {
+            content: "CHỌN";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.4);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        /* End Photo Selection Styles */
+
+        /* Style cho Sticker Thêm */
+        .sticker-option-item {
+            cursor: pointer;
+            padding: 5px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            width: 80px;
+            text-align: center;
+        }
+        .sticker-option-item img {
+            width: 50px;
+            height: 50px;
+            display: block;
+            margin: 0 auto 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="home-link">
+        <a href="main.html">
+            <img src="logova.png" alt="Về Trang Chủ" style="height: 40px; display: block;">
+        </a>
+    </div>
+    <h2>🎄 Tùy Chỉnh Photobooth Giáng Sinh</h2>
+    
+    <div id="main-layout">
+        
+        <div id="preview-section">
+            <div id="message"></div>
+            <canvas id="finalCanvas"></canvas>
+            <button id="downloadBtn">Tải Ảnh Về</button>
+        </div>
+        
+        <div id="controls-section">
+            
+            <div class="control-group">
+                <h3>📸 Select images to remove from the frame</h3>
+                <div id="photo-selection-grid">
+                    </div>
+            </div>
+            
+            <div class="control-group">
+                <h3>🖼️ Select frame</h3>
+                <div class="options-grid" id="frame-options">
+                    </div>
+            </div>
+
+            <div class="control-group">
+                <h3>📌 Sticker (drag and rotate) </h3>
+                <div class="options-grid" id="sticker-options-list">
+                    </div>
+                <small style="display: block; margin-top: 15px; color: #777;">*Nhấp vào sticker để thêm vào ảnh. Sau đó kéo, xoay, phóng to/thu nhỏ trên ảnh xem trước.</small>
+            </div>
+
+        </div>
+    </div>
+
+<script>
+// Logic JavaScript bắt đầu từ đây
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Khởi tạo Fabric.js Canvas
+    const finalCanvasEl = document.getElementById('finalCanvas');
+    const FRAME_WIDTH = 600; 
+    const FRAME_HEIGHT = 1800; // Chiều cao chuẩn 1:3
+    finalCanvasEl.width = FRAME_WIDTH;
+    finalCanvasEl.height = FRAME_HEIGHT;
+
+    const canvas = new fabric.Canvas('finalCanvas', {
+        backgroundColor: '#f0f4f8',
+        selection: true // Cho phép chọn đối tượng
+    });
+    
+    const PADDING = 0; // Khoảng cách giữa các ảnh (ngắn hơn)
+    const numPhotosRequired = parseInt(localStorage.getItem("requiredPhotos") || "6");
+    const photoDataUrls = JSON.parse(localStorage.getItem("photobooth_images") || "[]");
+    
+    const downloadBtn = document.getElementById('downloadBtn');
+    const frameOptionsDiv = document.getElementById('frame-options');
+    const photoSelectionGrid = document.getElementById('photo-selection-grid');
+    const stickerOptionsListDiv = document.getElementById('sticker-options-list');
+
+    if (photoDataUrls.length === 0) {
+        document.getElementById('message').textContent = "Không tìm thấy ảnh đã chụp. Vui lòng quay lại trang chụp ảnh.";
+        return;
+    }
+
+    // --- Biến Trạng Thái ---
+    let currentFrameStyle = 'xmas-red'; // Mặc định khung Giáng sinh
+    let selectedPhotoUrls = photoDataUrls.slice(0, numPhotosRequired); // Chọn N ảnh đầu tiên
+    let loadedImages = {}; // Lưu trữ Image object đã load
+
+    // --- 2. Cấu Hình Khung (Frame Config) ---
+    const FRAME_CONFIG = {
+        'none': { label: 'Không Khung', top: 0, right: 0, bottom: 0, left: 0, bgColor: '#FFFFFF', preview: '🖼️', decor: null },
+        'polaroid': { label: 'Polaroid', top: 5, right: 5, bottom: 5, left: 5, bgColor: '#FFFFFF', preview: '🌁', decor: null },
+        'xmas-red': { 
+        label: 'Đỏ Giáng Sinh', 
+        top: 5, right: 5, bottom: 5, left: 5, // Giảm từ 10 xuống 5
+        bgColor: '#D9534F', 
+        preview: '🎁', 
+        decor: { color: '#FFFFFF', text: "Merry X-mas & Happy New Year -ri-", offset: 40 } 
+    },
+    'xmas-green': { 
+        label: 'Xanh Giáng Sinh', 
+        top: 5, right: 5, bottom: 5, left: 5, // Giảm từ 10 xuống 5
+        bgColor: '#5CB85C', 
+        preview: '🌲', 
+        decor: { color: '#FFFFFF', text: "Merry X-mas & Happy New Year -ri-", offset: 40 }
+        },
+    };
+
+    // --- 3. Cấu Hình Sticker (Giáng Sinh Hiện đại) ---
+    // Sử dụng SVG hoặc base64 của ảnh PNG trong suốt
+const STICKER_CONFIG = [
+    { 
+        label: 'Ngôi sao', 
+        url: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="gold" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-.01L12 2z"/></svg>' 
+    },
+
+    { 
+        label: 'Mũ Noel', 
+        url: 'sticker_1(1).png'   // PNG file bạn có sẵn
+    },
+
+    { 
+        label: 'Candy Cane', 
+        url: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#D9534F" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 14h-2V7h2v9z"/></svg>' 
+    }
+];
+
+
+    // --- 4. Tải Ảnh và Khởi tạo UI ---
+    let imagesLoadedCount = 0;
+    photoDataUrls.forEach(url => {
+        const img = new Image();
+        img.crossOrigin = 'Anonymous';
+        img.onload = () => {
+            loadedImages[url] = img;
+            imagesLoadedCount++;
+            if (imagesLoadedCount === photoDataUrls.length) {
+                initPhotoSelectionUI();
+                renderCanvas();
+            }
+        };
+        img.src = url;
+    });
+
+    // --- 5. HÀM VẼ CANVAS (Dùng Fabric.js) ---
+    function renderCanvas() {
+        canvas.clear(); 
+        const frame = FRAME_CONFIG[currentFrameStyle];
+        
+        // Kích thước Container
+        const numActivePhotos = selectedPhotoUrls.length;
+        const containerWidth = FRAME_WIDTH - PADDING * 2;
+        const totalAvailableHeight = FRAME_HEIGHT - (numActivePhotos + 1) * PADDING;
+        const containerHeight = totalAvailableHeight / numActivePhotos;
+
+        // Kích thước Ảnh thực tế (giảm padding theo frame)
+        const photoWidth = containerWidth - frame.left - frame.right;
+        const photoHeight = containerHeight - frame.top - frame.bottom;
+
+        // 1. Tô nền tổng thể
+        canvas.backgroundColor = frame.bgColor; // Đặt màu nền khung
+        canvas.renderAll();
+
+        // 2. Vòng lặp vẽ từng ảnh đã chọn
+        selectedPhotoUrls.forEach((url, index) => {
+            const img = loadedImages[url];
+            if (!img) return;
+
+            // Vị trí Container
+            const containerX = PADDING;
+            const containerY = (index + 1) * PADDING + index * containerHeight;
+
+            // Vị trí ảnh bên trong khung
+            const photoX = containerX + frame.left;
+            const photoY = containerY + frame.top;
+            
+            // Tạo đối tượng Fabric Image (Không tương tác, chỉ là ảnh nền)
+            const fabricImage = new fabric.Image(img, {
+                left: photoX,
+                top: photoY,
+                width: photoWidth,
+                height: photoHeight,
+                selectable: false, // Không cho phép chọn ảnh nền
+                evented: false,
+                lockMovementX: true,
+                lockMovementY: true,
+                hasControls: false,
+                data: { type: 'background_photo' }
+            });
+            
+            canvas.add(fabricImage);
+        });
+        
+        // 3. Thêm Text Decor (nếu có)
+        if (frame.decor) {
+            const textDecor = new fabric.Text(frame.decor.text, {
+                left: FRAME_WIDTH / 2,
+                top: FRAME_HEIGHT - frame.decor.offset, // Đặt gần cuối dải ảnh
+                fill: frame.decor.color,
+                fontSize: 24,
+                fontFamily: 'Poppins',
+                textAlign: 'center',
+                originX: 'center',
+                originY: 'center',
+                selectable: false,
+                evented: false,
+                data: { type: 'frame_text' }
+            });
+            canvas.add(textDecor);
+        }
+
+        // Đảm bảo các sticker (đã được add trước đó) luôn ở trên cùng
+        canvas.getObjects().filter(obj => obj.data && obj.data.type !== 'background_photo' && obj.data.type !== 'frame_text').forEach(obj => {
+            canvas.bringToFront(obj);
+        });
+        
+        canvas.renderAll();
+    }
+    
+    // --- 6. Quản lý Lựa chọn Ảnh ---
+    function initPhotoSelectionUI() {
+        photoDataUrls.forEach((url, index) => {
+            const container = document.createElement('div');
+            container.className = 'photo-thumbnail-container';
+            container.dataset.url = url;
+
+            const imgEl = document.createElement('img');
+            imgEl.src = url;
+            container.appendChild(imgEl);
+
+            if (selectedPhotoUrls.includes(url)) {
+                container.classList.add('selected-photo');
+            }
+
+            container.addEventListener('click', () => {
+                const isSelected = container.classList.contains('selected-photo');
+                if (isSelected) {
+                    if (selectedPhotoUrls.length > 1) { // Phải có ít nhất 1 ảnh
+                        selectedPhotoUrls = selectedPhotoUrls.filter(u => u !== url);
+                        container.classList.remove('selected-photo');
+                    }
+                } else {
+                    if (selectedPhotoUrls.length < numPhotosRequired) {
+                        selectedPhotoUrls.push(url);
+                        container.classList.add('selected-photo');
+                    } else {
+                        alert(`Chỉ được chọn tối đa ${numPhotosRequired} ảnh.`);
+                    }
+                }
+                renderCanvas();
+            });
+
+            photoSelectionGrid.appendChild(container);
+        });
+    }
+
+    // --- 7. Khởi tạo Tùy chọn Frame và Sticker ---
+    
+    // Hàm chung tạo thẻ option
+    function createOptionCards(config, containerDiv, type) {
+        Object.keys(config).forEach(key => {
+            const item = config[key];
+            const card = document.createElement('div');
+            card.className = 'option-card';
+            card.dataset.value = key;
+            
+            card.innerHTML = `<div>${item.preview}</div><small>${item.label}</small>`;
+
+            card.addEventListener('click', () => {
+                containerDiv.querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+
+                if (type === 'frame') {
+                    currentFrameStyle = key;
+                    renderCanvas();
+                }
+            });
+
+            containerDiv.appendChild(card);
+            
+            if (key === currentFrameStyle) { // Đặt mặc định Giáng sinh
+                card.classList.add('selected');
+            }
+        });
+    }
+
+    // Khởi tạo Frame
+    createOptionCards(FRAME_CONFIG, frameOptionsDiv, 'frame');
+
+    // Khởi tạo Sticker
+    STICKER_CONFIG.forEach(sticker => {
+        const item = document.createElement('div');
+        item.className = 'option-card sticker-option-item';
+        item.innerHTML = `<img src="${sticker.url}";`
+
+        item.addEventListener('click', () => {
+            addStickerToCanvas(sticker.url);
+        });
+        stickerOptionsListDiv.appendChild(item);
+    });
+
+    // --- 8. Thêm Sticker Tương tác (Fabric.js) ---
+    function addStickerToCanvas(url) {
+        fabric.loadSVGFromURL(url, (objects, options) => {
+            const svgObject = fabric.util.groupSVGElements(objects, options);
+            svgObject.set({
+                left: FRAME_WIDTH / 2 - 50,
+                top: FRAME_HEIGHT / 2 - 50,
+                scaleX: 1,
+                scaleY: 1,
+                lockScalingFlip: true,
+                data: { type: 'sticker' }
+            });
+            canvas.add(svgObject).renderAll();
+            canvas.setActiveObject(svgObject); // Kích hoạt để người dùng dễ dàng thao tác ngay
+        });
+    }
+
+    // --- 9. Chức năng Tải về Cuối cùng ---
+    downloadBtn.addEventListener('click', () => {
+        // Tải xuống bằng phương thức của Fabric.js
+        const dataURL = canvas.toDataURL({
+            format: 'png',
+            multiplier: 2 // Tăng độ phân giải cho ảnh in
+        });
+        
+        const link = document.createElement('a');
+        link.href = dataURL;
+        link.download = `photobooth_xmas_${currentFrameStyle}_${Date.now()}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        // Dọn dẹp Local Storage
+        localStorage.clear(); 
+    });
+
+    // Đảm bảo canvas được render lần cuối nếu mọi thứ đã load
+    if (imagesLoadedCount === photoDataUrls.length && photoDataUrls.length > 0) {
+        renderCanvas();
+    }
+});
+</script>
+
+</body>
+</html>

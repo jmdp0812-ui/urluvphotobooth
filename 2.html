@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>OPTION</title>
+    <style>
+        body {
+            font-family: Lora;
+            background: #fafafa;
+            padding: 40px;
+        }
+
+        h2 {
+            text-align: center;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .option-card {
+            background: #F6F0FF;
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: 0.2s;
+            text-align: center;
+        }
+
+        .option-card:hover {
+            transform: scale(1.03);
+        }
+
+        .option-card img {
+            width: 100%;
+            height: 300px;
+            object-fit: cover;
+            border-radius: 15px;
+            margin-bottom: 10px;
+            background: #e0e0e0;
+        }
+/* ---------------- FILTER UI ---------------- */
+.filter-container {
+    margin-top: 40px;
+    padding: 25px;
+    background: linear-gradient(135deg, #EEDBFF, #F7ECFF);
+    border-radius: 18px;
+    box-shadow: 0 6px 18px rgba(120, 70, 180, 0.15);
+    text-align: center;
+}
+
+.filter-container h2 {
+    margin-bottom: 15px;
+    font-size: 22px;
+    color: #6e3aa6;
+}
+
+.filter-box {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+/* ô preview filter */
+.filter-preview {
+    width: 90px;
+    height: 90px;
+    border-radius: 12px;
+    background: #ddd;
+    object-fit: cover;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+/* dropdown đẹp */
+#filterSelect {
+    padding: 12px 15px;
+    border-radius: 12px;
+    border: none;
+    background: white;
+    font-size: 16px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+#filterSelect:hover {
+    transform: scale(1.03);
+}
+        select {
+            padding: 10px;
+            border-radius: 8px;
+            width: 200px;
+            font-size: 15px;
+        }
+.option-card.selected,
+.option-card:focus {
+    border: 3px solid #6e3aa6; /* Màu viền nổi bật khi chọn */
+    box-shadow: 0 6px 15px rgba(110, 58, 166, 0.4);
+}
+    </style>
+</head>
+<body>
+
+<h2>📸🌻TEMPLATE🏵️📸</h2>
+
+<!-- =============================== -->
+<!-- 1) CHỌN KIỂU CHỤP PHOT OBOOTH -->
+<!-- =============================== -->
+
+<div class="grid">
+    <!-- 1 ảnh 16:9 -->
+    <div class="option-card" onclick="selectLayout('16-9')">
+        <img src="2.png" alt="16:9">
+        <b>1 pic 16:9 (đang lỗi)</b>
+    </div>
+
+    <!-- 4 ảnh kiểu Hàn Quốc -->
+    <div class="option-card" onclick="selectLayout('korean4')">
+        <img src="Capture.png" alt="4 ảnh Hàn Quốc">
+        <b>4 pics (Korea style)</b>
+    </div>
+
+    <!-- 6 ảnh (3 mỗi hàng) -->
+    <div class="option-card" onclick="selectLayout('6photos')">
+        <img src="6.jpg" alt="6 ảnh">
+        <b> 6 pics </b>
+    </div>
+
+    <!-- 2 ảnh 3:4 -->
+    <div class="option-card" onclick="selectLayout('3-4-pair')">
+        <img src="3.jpg" alt="3:4">
+        <b>2 pics 3:4</b>
+    </div>
+<script>
+    // Ánh xạ tên bố cục với số lượng ảnh cần chụp tương ứng
+    const layoutMap = {
+        '16-9': 1,      // 1 ảnh
+        'korean4': 4,   // 4 ảnh
+        '6photos': 6,   // 6 ảnh
+        '3-4-pair': 2   // 2 ảnh
+    };
+
+    // Theo dõi thẻ đang được chọn để làm nổi bật (Visual Feedback)
+    let selectedLayoutCard = null;
+
+    function selectLayout(layoutName) {
+        // 1. Xử lý logic chọn thẻ (thêm class 'selected' hoặc 'active' để tạo hiệu ứng)
+        const cards = document.querySelectorAll('.option-card');
+        let currentCard = event.currentTarget; 
+
+        // Xóa trạng thái chọn của tất cả các thẻ
+        cards.forEach(card => {
+            card.style.border = 'none';
+            card.style.boxShadow = '0 4px 10px rgba(0,0,0,0.1)';
+        });
+
+        // Đánh dấu thẻ hiện tại là đang được chọn
+        currentCard.style.border = '3px solid #6e3aa6';
+        currentCard.style.boxShadow = '0 6px 15px rgba(110, 58, 166, 0.4)';
+        selectedLayoutCard = currentCard;
+
+        // 2. Lấy số lượng ảnh cần chụp
+        const requiredPhotos = layoutMap[layoutName];
+
+        if (requiredPhotos === undefined) {
+            console.error("Lỗi: Bố cục không hợp lệ được chọn.");
+            return;
+        }
+
+        // 3. Lưu dữ liệu vào Local Storage
+        // Lưu tên bố cục (dùng cho frame.html để biết cách vẽ)
+        localStorage.setItem("sessionLayoutName", layoutName); 
+        // Lưu số lượng ảnh (dùng cho capture.html để biết chụp bao nhiêu lần)
+        localStorage.setItem("requiredPhotos", requiredPhotos); 
+
+        // 4. Chuyển hướng đến trang chụp ảnh sau khi đã chọn xong
+        // Chúng ta sẽ đặt một độ trễ nhỏ để người dùng thấy hiệu ứng chọn
+        setTimeout(() => {
+            window.location.href = "capture.html"; 
+        }, 300); // 300ms delay
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Photobooth – Chụp ảnh</title>
+
+<style>
+    /* ------------------------ CSS CHUNG ------------------------ */
+    body {
+        font-family: Arial, sans-serif;
+        background: linear-gradient(135deg, #EEDBFF, #F7ECFF);
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+    }
+
+    h2 {
+        margin-top: 20px;
+        color: #5f38a6;
+    }
+
+    /* ------------------------ CAMERA & CANVAS ------------------------ */
+    #mainContent {
+        display: flex;
+        gap: 20px;
+        margin-top: 20px;
+    }
+
+    #cameraContainer {
+        position: relative;
+    }
+
+    video, #outputPhoto {
+        width: 420px;
+        height: 560px;
+        border-radius: 20px;
+        background: #000;
+        object-fit: cover;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+    
+    /* Lật camera để tạo hiệu ứng gương */
+    video {
+        transform: scaleX(-1);
+    }
+    
+    #canvas { display: none; }
+
+    /* ------------------------ BỘ ĐẾM NGƯỢC ------------------------ */
+    #countdown {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 100px;
+        color: white;
+        text-shadow: 0 0 20px #5f38a6;
+        z-index: 10;
+        font-weight: bold;
+    }
+
+    /* ------------------------ CONTROLS ------------------------ */
+    #rightPanel {
+        display: flex;
+        flex-direction: column;
+        gap: 30px;
+        padding: 10px;
+        width: 150px;
+        text-align: center;
+    }
+
+    #controls {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    button {
+        padding: 15px 10px;
+        border: none;
+        border-radius: 12px;
+        background: #7d49c6;
+        color: white;
+        cursor: pointer;
+        font-size: 16px;
+        transition: 0.2s;
+    }
+    
+    button:hover { transform: scale(1.05); }
+
+    /* Nút Chuyển trang khi đủ 6 ảnh */
+    #btnCapture.ready-to-continue {
+        background: #39b54a;
+        font-weight: bold;
+    }
+    
+    #captureStatus {
+        font-size: 1.1em;
+        font-weight: bold;
+        color: #5f38a6;
+        padding: 5px;
+        margin-bottom: 5px;
+    }
+
+    /* ------------------------ FILTERS ------------------------ */
+    #filterControls {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .filterButton {
+        padding: 10px;
+        background: #e0d0f5;
+        color: #5f38a6;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: bold;
+    }
+
+    .filterButton.active {
+        background: #5f38a6;
+        color: white;
+        box-shadow: 0 0 0 3px #bb86fc;
+    }
+</style>
+</head>
+
+<body>
+
+<h2>📸 Chụp Ảnh Photobooth</h2>
+
+<div id="mainContent">
+    <div id="cameraContainer">
+        <video id="camera" autoplay playsinline></video>
+        <div id="countdown" style="display:none;">3</div>
+    </div>
+
+    <div id="rightPanel">
+        <div id="controls">
+            <div id="captureStatus">Photos: 0 / 6</div> 
+            <button id="btnCapture">Capture Photo</button>
+        </div>
+
+        <h3>Filters</h3>
+        <div id="filterControls">
+            <button class="filterButton active" data-filter="none">No Filter</button>
+            <button class="filterButton" data-filter="grayscale">Grayscale</button>
+            <button class="filterButton" data-filter="blur">Blur</button>
+            <button class="filterButton" data-filter="golden_hour">Golden Hour</button>
+            <button class="filterButton" data-filter="cool_tone">Cool Tone</button>
+            <button class="filterButton" data-filter="youth">Youth</button>
+        </div>
+    </div>
+</div>
+
+<canvas id="canvas"></canvas>
+<script>
+/* =================================================================
+   KHAI BÁO BIẾN & CÀI ĐẶT
+================================================================= */
+const video = document.getElementById("camera");
+const btnCapture = document.getElementById("btnCapture");
+const canvas = document.getElementById("canvas");
+const statusText = document.getElementById("captureStatus");
+const countdownDisplay = document.getElementById("countdown"); // Đã sửa ID
+
+const MAX_PHOTOS = 6;
+// Lấy filter đã chọn từ trang trước (nếu có)
+let selectedFilter = localStorage.getItem("selectedFilter") || "none"; 
+
+let photosTaken = 0;
+let photoDataUrls = []; // Mảng để lưu trữ 6 bức ảnh Data URL
+
+// --- Kiểm tra và áp dụng filter ban đầu ---
+// Lưu filter được sử dụng cho cả 6 ảnh, để trang frame.html biết cách áp dụng
+localStorage.setItem("sessionFilter", selectedFilter); 
+
+/* =================================================================
+   XỬ LÝ FILTER & HIỂN THỊ
+================================================================= */
+
+function getFilterCSS(filterName = selectedFilter) {
+    switch (filterName) {
+        case "grayscale": return "grayscale(100%)";
+        case "blur": return "blur(3px)";
+        case "golden_hour": return "sepia(70%) brightness(115%) contrast(110%) saturate(150%)";
+        case "cool_tone": return "saturate(70%) contrast(120%) brightness(95%) hue-rotate(200deg)";
+        case "youth": return "brightness(120%) contrast(90%) sepia(10%) saturate(130%)";
+        case "none": default: return "none";
+    }
+}
+
+function updateCaptureUI() {
+    // Cập nhật số lượng ảnh đã chụp
+    statusText.textContent = `Photos: ${photosTaken} / ${MAX_PHOTOS}`;
+    
+    if (photosTaken >= MAX_PHOTOS) {
+        // Đã đủ 6 ảnh: Chuyển sang nút "Continue"
+        btnCapture.textContent = "Continue to Frame »";
+        btnCapture.classList.add("ready-to-continue"); 
+        btnCapture.onclick = redirectToNextPage; 
+    } else {
+        // Chưa đủ 6 ảnh: Giữ nguyên nút "Capture"
+        btnCapture.textContent = "Capture Photo";
+        btnCapture.classList.remove("ready-to-continue");
+        btnCapture.onclick = handleCaptureButtonClick; 
+    }
+}
+
+/* =================================================================
+   XỬ LÝ CHỤP ẢNH & LƯU TRỮ
+================================================================= */
+
+function startCountdown(callback) {
+    let count = 3;
+    countdownDisplay.textContent = count;
+    countdownDisplay.style.display = 'block'; 
+
+    const interval = setInterval(() => {
+        count--;
+        if (count > 0) {
+            countdownDisplay.textContent = count;
+        } else {
+            clearInterval(interval);
+            countdownDisplay.style.display = 'none'; 
+            if (callback) {
+                callback(); // Thực hiện hành động chụp ảnh
+            }
+        }
+    }, 800); // Tốc độ đếm ngược nhanh hơn một chút cho photobooth
+}
+
+function capturePhotoAndSave() {
+    const ctx = canvas.getContext("2d");
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    // Áp dụng filter CSS lên canvas
+    ctx.filter = getFilterCSS();
+
+    // Xử lý lật ảnh (bù lại transform: scaleX(-1) của thẻ video)
+    ctx.save(); 
+    ctx.scale(-1, 1); 
+    ctx.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+    ctx.restore();
+
+    // LƯU TRỮ DỮ LIỆU
+    const photoData = canvas.toDataURL("image/jpeg", 0.9); // Lưu dưới dạng JPEG
+    photoDataUrls.push(photoData);
+    
+    photosTaken++;
+    
+    // Lưu trữ **mảng 6 ảnh** vào Local Storage
+    localStorage.setItem("photobooth_images", JSON.stringify(photoDataUrls));
+
+    // Cập nhật giao diện
+    updateCaptureUI();
+    
+    // THÔNG BÁO CHỤP THÀNH CÔNG (Optional: có thể thêm animation)
+    console.log(`Photo ${photosTaken} captured.`);
+}
+
+function handleCaptureButtonClick() {
+    if (photosTaken < MAX_PHOTOS) {
+        // Vô hiệu hóa nút trong lúc đếm ngược
+        btnCapture.disabled = true; 
+        
+        startCountdown(() => {
+            capturePhotoAndSave();
+            btnCapture.disabled = false; // Bật lại nút sau khi chụp
+        });
+    } else {
+        redirectToNextPage(); 
+    }
+}
+
+function redirectToNextPage() {
+    // Chuyển hướng đến trang ghép ảnh
+    window.location.href = "frame.html"; 
+}
+
+/* =================================================================
+   KHỞI TẠO (INIT)
+================================================================= */
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Áp dụng filter đã chọn lên video preview
+    video.style.filter = getFilterCSS();
+    
+    // 2. Xử lý logic chọn filter
+    document.querySelectorAll(".filterButton").forEach(button => {
+        // Gắn sự kiện click
+        button.addEventListener('click', function() {
+            document.querySelectorAll(".filterButton").forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            
+            selectedFilter = this.getAttribute('data-filter');
+            video.style.filter = getFilterCSS();
+            // Lưu filter để sử dụng cho 6 ảnh chụp
+            localStorage.setItem("sessionFilter", selectedFilter); 
+        });
+
+        // Thiết lập trạng thái active ban đầu dựa trên selectedFilter
+        if (button.getAttribute('data-filter') === selectedFilter) {
+            button.classList.add('active');
+        }
+    });
+
+
+    // 3. Khởi động Camera
+    navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => {
+        video.srcObject = stream;
+        video.play();
+        updateCaptureUI(); 
+    })
+    .catch(err => {
+        alert("Cannot access camera. Please grant permission.");
+        console.error("Camera error:", err);
+    });
+
+    // 4. Gắn hành động chụp ảnh vào nút
+    btnCapture.onclick = handleCaptureButtonClick;
+});
+</script>
+
+</body>
+</html>
